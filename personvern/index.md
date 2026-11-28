@@ -5,7 +5,7 @@ title: Personvern og kjeks
 
 # Personvern og kjeks
 
-Sist oppdatert: 26. november 2026.
+Sist oppdatert: 28. november 2026.
 
 **Oslobygda kulturlag har ansvar for personopplysningane dine.** Kontakt oss på
 [folk@oslobygda.no](mailto:folk@oslobygda.no) om du har spørsmål eller vil bruke
@@ -51,9 +51,9 @@ Ordinære kopiar blir bevarte dagleg i 30 dagar og deretter vekentleg fram til
 unntak blir varsla for manuell oppfølging.
 
 Styret får éi samla oversikt per månad og skal slette dei oppførte Proton-kopiane
-permanent frå papirkorga innan sju dagar. Dette kan gi opptil 38 ekstra dagar
-i papirkorga når rutinen blir følgd. Proton kan
-òg behalde eigne krypterte kopiar i opptil 30 dagar. **90 dagar er derfor
+permanent frå papirkorga innan sju dagar etter oversikta. Nye filer blir samla
+til neste månad. Dette kan gi opptil 38 ekstra dagar i papirkorga når rutinen
+blir følgd. Proton kan òg behalde eigne krypterte kopiar i opptil 30 dagar. **90 dagar er derfor
 normalfristen, ikkje ein absolutt frist for alle kopiar.**
 
 Eldre manuelle lokale database- og driftskopiar er enno utanfor rotasjonen og
