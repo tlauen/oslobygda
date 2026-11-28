@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from tempfile import TemporaryDirectory
 
 from backup_rotasjon import candidates
@@ -227,6 +227,82 @@ class RotationTests(unittest.TestCase):
         history = json.loads((self.root / "exports/rotation.json").read_text())
         self.assertIn(old.name, history["trash_pending"])
         self.assertNotIn("completed_day", history)
+
+    def test_interruption_after_remote_move_keeps_file_in_next_overview(self):
+        self.ready()
+        self.old_archive(10, 1)
+        old = self.old_archive(100, 2)
+
+        def interrupted_move(name):
+            self.client.files.pop(name)
+            raise KeyboardInterrupt("Simulert prosessavbrot etter Proton-flytting")
+
+        self.client.trash_file.side_effect = interrupted_move
+        with self.assertRaises(KeyboardInterrupt):
+            rotate(self.settings, client=self.client, apply=True, sender=Mock())
+        history = json.loads((self.root / "exports/rotation.json").read_text())
+        self.assertIn(old.name, history["trash_pending"])
+        self.assertTrue(old.exists())
+        sender = Mock()
+        report = rotate(self.settings, client=self.client, apply=True, sender=sender)
+        self.assertIn(old.name, report["trash_pending"])
+        self.assertIn(old.name, sender.call_args.args[0].get_content())
+        # Den lokale eksporten blir bevart når Proton-motparten alt er flytta.
+        self.assertTrue(old.exists())
+
+    def test_interruption_after_mail_does_not_resend_or_lose_pending(self):
+        from proton_backup import write_state
+
+        self.ready()
+        self.old_archive(10, 1)
+        old = self.old_archive(100, 2)
+        sender = Mock()
+
+        def interrupted_state(path, value):
+            if "notice_sent_at" in value:
+                raise OSError("Simulert diskfeil etter SMTP")
+            write_state(path, value)
+
+        with patch("proton_rotasjon.write_state", side_effect=interrupted_state):
+            with self.assertRaises(OSError):
+                rotate(self.settings, client=self.client, apply=True, sender=sender)
+        report = rotate(self.settings, client=self.client, apply=True, sender=sender)
+        sender.assert_called_once()
+        self.assertIn(old.name, report["trash_pending"])
+        with self.assertRaises(ProtonBackupError):
+            rotate(self.settings, acknowledge=True)
+
+    def test_remote_replacement_between_verification_and_move_is_not_deleted(self):
+        self.ready()
+        self.old_archive(10, 1)
+        old = self.old_archive(100, 2)
+        download = self.client.download
+        checked = 0
+
+        def changed_download(source, destination):
+            nonlocal checked
+            download(source, destination)
+            if source.endswith("/" + old.name):
+                checked += 1
+                if checked == 2:
+                    Path(destination).write_bytes(b"endra fjernfil")
+
+        self.client.download = changed_download
+        with self.assertRaises(ProtonBackupError):
+            rotate(self.settings, client=self.client, apply=True, sender=Mock())
+        self.client.trash_file.assert_not_called()
+        self.assertTrue(old.exists())
+
+    def test_overlapping_rotation_stops_before_remote_access(self):
+        import fcntl
+
+        self.ready()
+        with (self.root / "exports/.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with patch.object(self.client, "list_files") as listing:
+                with self.assertRaises(ProtonBackupError):
+                    rotate(self.settings, client=self.client, apply=True, sender=Mock())
+                listing.assert_not_called()
 
     def test_local_bundle_policy_uses_manifest_dates(self):
         from okonomi_backup import create_bundle

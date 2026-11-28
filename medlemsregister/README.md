@@ -75,6 +75,27 @@ Testane lagar mellombelse databasar. Dei sender ingen betalingar eller e-post:
 python -m unittest discover -s tests
 ```
 
+`tests/test_utvida_tryggleik.py` kontrollerer direkte tilgang som utlogga,
+medlem og styrebrukar, samtidige betalingar og bokføringar, og oppstart frå
+ein kryptert, syntetisk backup med bilag og ny personvernsletting.
+Backuprotasjonen har eigne testar for prosessavbrot, sendefeil, endra fjernfil
+og overlappande køyringar.
+
+Frå rotmappa kan heile brukarforløp prøvast mot ein mellombels Flask-server:
+
+```bash
+npm ci --prefix skript --ignore-scripts --no-audit --no-fund
+skript/node_modules/.bin/playwright install chromium
+FULLFLYT_PYTHON=/sti/til/virtuelt-miljo/bin/python node skript/test_fullflyt_browser.cjs
+```
+
+Testen køyrer på mobil- og datamaskinbreidd. Han startar ein ny SQLite-database
+per breidd og prøver medlemskode, profil, eksport, innmelding, simulert betaling,
+styreinnlogging og bokføring. `.env` blir ikkje lesen, epost og Vipps blir simulerte,
+og eksterne nettverkskall blir blokkerte. Testserveren skal berre brukast lokalt;
+han har eigne testendepunkt som ikkje inngår i produksjonsappen.
+Denne kontrollen køyrer òg i GitHub Actions.
+
 ## Felles nettsidefiler
 
 - `_data/nav.yml`: same fire menyval på nettsida og i innmeldingsflyten.
