@@ -58,6 +58,16 @@ test('Detaljar er trygt formaterte, og statusen kan ikkje endrast ved eit klikk 
   assert.equal(calls.some(([,o]) => o.method==='PUT'),false);
   w.close();
 });
+test('Medlemsnamn kan ikkje opprette HTML-attributt i handlingsknappen', async () => {
+  const name = 'Test" onmouseover="window.injected=1" x="';
+  const {w,d} = await start([{...members[0],fornamn:name}]);
+  const button = d.querySelector('.aksjonar-meny-knapp');
+  assert.equal(button.getAttribute('onmouseover'), null);
+  assert.equal(button.getAttribute('aria-label'), `Handlingar for ${name} Test`);
+  button.dispatchEvent(new w.MouseEvent('mouseover'));
+  assert.equal(w.injected, undefined);
+  w.close();
+});
 test('API-feil blir viste som feil, ikkje som ei tom medlemsliste', async () => {
   const {w,d} = await start([],true);
   assert.match(d.getElementById('status').textContent,/Prøv igjen seinare/);

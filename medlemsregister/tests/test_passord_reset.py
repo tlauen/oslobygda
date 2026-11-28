@@ -33,6 +33,15 @@ class PasswordResetTests(unittest.TestCase):
         module.app.extensions["auth_mail"].process()
         return response
 
+    def test_reset_accepts_long_email_created_by_registration(self):
+        email = "a" * 60 + "@" + "b" * 40 + ".example"
+        with managed_db(module.get_db) as db:
+            db.execute("UPDATE board_users SET username=?", (email,))
+        self.assertEqual(self.start(email).status_code, 302)
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[0], email)
+        self.assertEqual(self.finish().status_code, 200)
+
     def finish(self, email_code=None, code=None):
         return self.client.post(
             "/gløymt-passord/byt",

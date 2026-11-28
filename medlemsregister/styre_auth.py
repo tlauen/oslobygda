@@ -98,7 +98,11 @@ def install_auth(app, get_db, prefix_url, initialize_db):
     def login():
         if request.method == "GET":
             return render_template("innlogging.html")
-        username = request.form.get("username", "").strip().casefold()[:100]
+        username = request.form.get("username", "").strip().casefold()
+        if not username or len(username) > 254:
+            return render_template(
+                "innlogging.html", error="Skriv eit gyldig brukarnamn eller ei e-postadresse."
+            ), 400
         password = request.form.get("password", "")
         code = request.form.get("code", "")
         now = int(time.time())
@@ -191,7 +195,7 @@ def install_auth(app, get_db, prefix_url, initialize_db):
         """Opprett ein konto, nullstill ved mista telefon, eller sperr tilgang."""
         initialize_db()
         username = username.strip().casefold()
-        if not username or len(username) > 100 or (sperr and nullstill):
+        if not username or len(username) > 254 or (sperr and nullstill):
             raise click.ClickException("Ugyldig brukarnamn eller kombinasjon av val.")
         with managed_db(get_db) as db:
             exists = db.execute(

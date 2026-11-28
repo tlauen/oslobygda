@@ -254,7 +254,9 @@
       if (s == null) return "";
       const div = document.createElement("div");
       div.textContent = s;
-      return div.innerHTML;
+      // Teksten blir òg brukt i siterte HTML-attributt. textContent åleine
+      // kodar ikkje hermeteikn når innerHTML blir lesen tilbake.
+      return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     async function lastOversikt() {

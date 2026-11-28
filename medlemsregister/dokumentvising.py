@@ -37,7 +37,7 @@ def structured(payload):
     result['board']=dict(year=payload['report_year'],people=people) if people else None
     return result
 
-def render_document(payload):
+def render_document(payload, *, board_photo_url=None):
     # Valider før noko HTML blir laga; berre den offentlege eksporten er tillaten.
     from publisering import validate_document
     if payload.get('kind')=='rekneskap' and payload.get('version_id')=='preview':
@@ -47,7 +47,17 @@ def render_document(payload):
     env=Environment(loader=FileSystemLoader(ROOT/'malar'),autoescape=select_autoescape(['html']))
     env.filters['kroner']=lambda value:f'{value/100:,.2f}'.replace(',',' ').replace('.',',')+' kr'
     env.filters['lesbart_tidspunkt']=tidspunkt
-    env.globals['prefix_url']=lambda endpoint,**kw: 'https://oslobygda.no/lutar/bilete/styret/'+kw['filename'] if endpoint=='annual_board_photo' else ''
+    def document_url(endpoint, **values):
+        if endpoint != 'annual_board_photo':
+            return ''
+        filename = values['filename']
+        # Offentlege bygg bruker offentlege bilete. Innlogga vising får ei
+        # privat rute, slik at nye portrett fungerer før nettsidepublisering.
+        if board_photo_url is not None:
+            return board_photo_url(filename)
+        return 'https://oslobygda.no/lutar/bilete/styret/' + filename
+
+    env.globals['prefix_url'] = document_url
     env.globals['category_notes']=__import__('json').loads((ROOT.parent/'_data/rekneskapskategoriar.json').read_text())
     env.globals['balance_notes']=__import__('json').loads((ROOT.parent/'_data/balanseforklaringar.json').read_text())
     html=env.get_template('arsmote_utskrift.html').render(kind=payload['kind'],report=payload,title=payload.get('title',f'Rekneskap {payload["report_year"]}'),structured_report=structured(payload))

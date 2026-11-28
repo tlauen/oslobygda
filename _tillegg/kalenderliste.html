@@ -112,7 +112,7 @@
 
 {% assign tilskipingsnamn = e.slug | default: e.uid %}
     {% assign tilskipingslenkje = "/tilskipingar/" | append: tilskipingsnamn | append: "/" %}
-    <div class="{{ kortklasse }}" data-event-uid="{{ e.uid | escape }}" data-event-start="{{ e.dato }}T{{ e.start | default: '19:00' }}" data-event-end="{{ sluttdato }}T{{ e.slutt | default: '22:00' }}">
+    <div class="{{ kortklasse }}"{% if include.live_limit and vist > include.live_limit %} hidden{% endif %} data-event-uid="{{ e.uid | escape }}" data-event-start="{{ e.dato }}T{{ e.start | default: '19:00' }}" data-event-end="{{ sluttdato }}T{{ e.slutt | default: '22:00' }}">
       {% if e.uid %}
   <a class="kalenderkort__bilete-lenkje" href="{{ tilskipingslenkje | relative_url | escape }}">
     <div class="kalenderkort__bilete" aria-hidden="true">

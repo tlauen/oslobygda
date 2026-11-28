@@ -150,6 +150,18 @@ def year_balances(db, year):
         GROUP BY l.account''', (f'{year}-01-01',f'{year}-12-31')).fetchall())
 
 
+def reconciliation_stale(db, reconciliation, day):
+    """Berre nye postar som påverkar saldoen på kontrolldatoen krev ny kontroll.
+
+    ledger_revision er det globale postnummeret ved avstemminga, også for
+    eksisterande kontrollar. Dermed trengst inga endring av historiske rader.
+    """
+    return bool(db.execute(
+        "SELECT 1 FROM ledger_journals WHERE state='posted' AND id>? AND day<=? LIMIT 1",
+        (reconciliation['ledger_revision'], day),
+    ).fetchone())
+
+
 def make_lines(values):
     """Convert simple user actions to signed debits/credits."""
     kind = values.get('kind')
@@ -384,13 +396,12 @@ class Ledger:
                     raise ValueError('Avslutt tidlegare rekneskapsår først.')
                 if not db.execute('SELECT 1 FROM ledger_years WHERE year<=? AND opening_confirmed=1',(year,)).fetchone():
                     raise ValueError('Inngåande balanse må vere dokumentert først.')
-                revision=db.execute("SELECT COALESCE(MAX(id),0) FROM ledger_journals WHERE state='posted'").fetchone()[0]
                 end=f'{year}-12-31'; amounts=balances(db,end)
                 for account in ('bank','vipps','cash','private','payable','prepaid','receivable'):
                     if account not in ('bank','vipps','private') and amounts.get(account,0)==0: continue
                     row=db.execute('''SELECT * FROM ledger_reconciliations WHERE year=? AND account=? AND party='' AND day=?
                         ORDER BY id DESC LIMIT 1''',(year,account,end)).fetchone()
-                    if not row or row['actual_ore']!=row['book_ore'] or row['ledger_revision']!=revision:
+                    if not row or row['actual_ore']!=row['book_ore'] or reconciliation_stale(db, row, end):
                         raise ValueError('Avstem alle relevante saldoar ved årsslutt etter siste bokføring, utan differansar.')
             if not close and db.execute('SELECT 1 FROM ledger_years WHERE year>? AND closed=1',(year,)).fetchone():
                 raise ValueError('Opne seinare avslutta rekneskapsår først; saldoane deira kan bli påverka.')

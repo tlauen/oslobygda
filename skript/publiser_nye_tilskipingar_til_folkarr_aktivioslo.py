@@ -20,7 +20,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -40,6 +40,20 @@ OSLOBYGDA_EMAIL = "folk@oslobygda.no"
 FOLKARR_CONTACT_NAME = "Torbjørn Bergwitz Lauen"
 
 OSLOBYGDA_LINK = "https://oslobygda.no/kalender/"
+
+# Ein sendeknapp eller ein generell «takk»-tekst er ikkje ei kvittering.
+CONFIRMATIONS = [
+    re.compile(
+        r"takk for (?:at du (?:registrerte|sendte inn)|"
+        r"(?:din |di |ditt |deres )?(?:innsending|registrering|påmelding))",
+        re.I,
+    ),
+    re.compile(
+        r"arrangement(?:et)? (?:ditt |er |har blitt |har vorte |ble |vart )+"
+        r"(?:mottatt|motteke|registrert|publisert|sendt inn)",
+        re.I,
+    ),
+]
 
 
 def _parse_yaml_events(path: Path) -> list[dict[str, Any]]:
@@ -123,11 +137,21 @@ def _regex(s: str) -> re.Pattern[str]:
     return re.compile(re.escape(s), re.IGNORECASE)
 
 
-def _wait_for_success(page, *, patterns: list[re.Pattern[str]]) -> bool:
-    for pat in patterns:
+def _confirmation_texts(page) -> set[str]:
+    return {
+        text.strip()
+        for pattern in CONFIRMATIONS
+        for text in page.get_by_text(pattern).all_text_contents()
+    }
+
+
+def _wait_for_success(page, previous: set[str]) -> bool:
+    for pat in CONFIRMATIONS:
         try:
-            page.get_by_text(pat).first.wait_for(timeout=8000)
-            return True
+            confirmation = page.get_by_text(pat).first
+            confirmation.wait_for(state="visible", timeout=8000)
+            if confirmation.inner_text().strip() not in previous:
+                return True
         except Exception:
             continue
     return False
@@ -143,6 +167,7 @@ class Event:
     stad: str
     merknad: str
     bilete: str
+    avlyst: bool = False
 
     @staticmethod
     def from_dict(d: dict[str, Any]) -> "Event":
@@ -155,6 +180,7 @@ class Event:
             stad=str(d.get("stad") or "").strip(),
             merknad=str(d.get("merknad") or "").strip(),
             bilete=str(d.get("bilete") or "").strip(),
+            avlyst=d.get("avlyst") is True,
         )
 
 
@@ -169,6 +195,8 @@ def _iter_new_events(
     seen = state.get(platform, {})
     out: list[Event] = []
     for e in events:
+        if e.avlyst or "AVLYST" in e.tittel.upper():
+            continue
         if not e.uid or not e.dato:
             continue
         try:
@@ -205,6 +233,7 @@ def submit_folkarr(
     debug_dir: Path,
     dry_run: bool,
     submit: bool,
+    before_submit=lambda: None,
 ) -> bool:
     debug_dir.mkdir(parents=True, exist_ok=True)
 
@@ -294,16 +323,12 @@ def submit_folkarr(
     # Send inn (reell innsending)
     submit_btn = page.locator('button[type="submit"]').first
     submit_btn.wait_for(state="visible", timeout=20000)
+    previous = _confirmation_texts(page)
+    before_submit()
     submit_btn.click()
 
     # Heuristikk for suksess
-    ok = _wait_for_success(
-        page,
-        patterns=[
-            re.compile(r"takk", re.I),
-            re.compile(r"send", re.I),
-        ],
-    )
+    ok = _wait_for_success(page, previous)
     try:
         page.screenshot(path=str(debug_dir / f"folkarr_last_{event.uid}.png"), full_page=True)
     except Exception:
@@ -319,6 +344,7 @@ def submit_aktivioslo(
     dry_run: bool,
     submit: bool,
     manual_datetime: bool,
+    before_submit=lambda: None,
 ) -> bool:
     debug_dir.mkdir(parents=True, exist_ok=True)
 
@@ -521,20 +547,15 @@ def submit_aktivioslo(
             input()
         except EOFError:
             pass
-    try:
-        submit_btn = page.get_by_role("button", name=re.compile(r"Send\s+inn", re.I)).first
-        submit_btn.click()
-    except Exception:
+    submit_btn = page.get_by_role("button", name=re.compile(r"Send\s+inn", re.I)).first
+    if not submit_btn.count():
         submit_btn = page.locator('button[type="submit"]').first
-        submit_btn.click()
+    previous = _confirmation_texts(page)
+    before_submit()
+    # Ikkje klikk ein annan sendeknapp dersom første klikk fekk uvisst utfall.
+    submit_btn.click()
 
-    ok = _wait_for_success(
-        page,
-        patterns=[
-            re.compile(r"takk", re.I),
-            re.compile(r"send", re.I),
-        ],
-    )
+    ok = _wait_for_success(page, previous)
     try:
         page.screenshot(path=str(debug_dir / f"aktivioslo_last_{event.uid}.png"), full_page=True)
     except Exception:
@@ -572,6 +593,14 @@ def main() -> None:
     events.sort(key=sort_key)
 
     state = _load_state(state_path)
+    for platform, submissions in state.items():
+        for uid, entry in submissions.items():
+            if entry.get("status") == "uncertain":
+                print(
+                    f"[{platform}] Uavklart innsending for {uid}. Kontroller nettsida manuelt. "
+                    "Fjern berre denne UID-en frå tilstandsfila dersom innsendinga sikkert ikkje vart motteken.",
+                    file=sys.stderr,
+                )
 
     today = datetime.now().date()
     if args.include_past:
@@ -685,6 +714,15 @@ def main() -> None:
                 continue
 
             for e in new_events:
+                def remember_attempt():
+                    # Lagre før klikk: eit brot etter innsending må ikkje utløyse
+                    # automatisk dobbelpublisering ved neste køyring.
+                    state[tgt][e.uid] = {
+                        "submitted_at": datetime.now(timezone.utc).isoformat(),
+                        "status": "uncertain",
+                    }
+                    _save_state(state_path, state)
+
                 try:
                     if tgt == "folkarr":
                         folkarr_type = _default_folkarr_type(
@@ -698,9 +736,10 @@ def main() -> None:
                             debug_dir=debug_dir / "folkarr",
                             dry_run=args.dry_run,
                             submit=not args.preview,
+                            before_submit=remember_attempt,
                         )
                         if ok and not args.preview:
-                            state["folkarr"][e.uid] = {"submitted_at": datetime.utcnow().isoformat() + "Z"}
+                            state["folkarr"][e.uid]["status"] = "confirmed"
                             _save_state(state_path, state)
                     else:
                         ok = submit_aktivioslo(
@@ -710,10 +749,15 @@ def main() -> None:
                             dry_run=args.dry_run,
                             submit=not args.preview,
                             manual_datetime=args.manual_datetime,
+                            before_submit=remember_attempt,
                         )
                         if ok and not args.preview:
-                            state["aktivioslo"][e.uid] = {"submitted_at": datetime.utcnow().isoformat() + "Z"}
+                            state["aktivioslo"][e.uid]["status"] = "confirmed"
                             _save_state(state_path, state)
+                    if not ok and not args.preview:
+                        raise RuntimeError(
+                            "Innsendinga kunne ikkje stadfestast. Ho er merkt uavklart; kontroller mottak manuelt før nytt forsøk."
+                        )
                 except Exception as ex:
                     debug_path = debug_dir / tgt / f"error_{e.uid}.png"
                     try:

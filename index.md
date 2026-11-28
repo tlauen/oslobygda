@@ -27,7 +27,9 @@ kontingentoversikt: true
     </div>
     <a href="{{ '/kalender/' | relative_url }}">{{ tekst.source.calendar_button | escape }} <span aria-hidden="true">→</span></a>
   </div>
-  {% include kalenderliste.html limit=3 %}
+  <div data-calendar-live="preview" data-calendar-limit="3">
+    {% include kalenderliste.html live_limit=3 %}
+  </div>
 </section>
 
 <section class="framside__medlem" aria-labelledby="medlem-tittel">

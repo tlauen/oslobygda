@@ -51,9 +51,19 @@ def install_ledger(app,get_db,require_admin,db_path):
 
     @app.before_request
     def ledger_request_limit():
-        limit={'ledger_upload':20*1024*1024,'annual_document':1024*1024,
-               'budget_editor':256*1024}.get(request.endpoint,65536)
-        if request.content_length and request.content_length>limit: abort(413)
+        # Multipart-grensa må romme både filene og skjemafelta. Dei enkelte
+        # opplastingsrutene kontrollerer framleis kvar fil mot si eiga grense.
+        limits = {
+            'ledger_upload': 20 * 1024 * 1024,
+            'pub_gallery_editor': 20 * 1024 * 1024,
+            'board_editor': 4 * 1024 * 1024,
+            'vipps_report_index': 4 * 1024 * 1024,
+            'annual_document': 1024 * 1024,
+            'budget_editor': 256 * 1024,
+        }
+        limit = limits.get(request.endpoint, 65536)
+        if request.content_length and request.content_length > limit:
+            abort(413)
 
     from dokumentvising import tidspunkt as lesbart_tidspunkt
     app.jinja_env.filters['lesbart_tidspunkt']=lesbart_tidspunkt

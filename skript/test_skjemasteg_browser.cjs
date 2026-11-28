@@ -13,6 +13,12 @@ const pages = JSON.parse(fs.readFileSync(process.env.SKJEMASTEG_TESTDATA, 'utf8'
  const page = await context.newPage();
  page.setDefaultTimeout(10000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const resourceErrors=[];
+ page.on('response',response=>{
+  if(['stylesheet','font','script'].includes(response.request().resourceType())&&response.status()>=400){
+   resourceErrors.push(`${response.status()} ${response.url()}`);
+  }
+ });
  await page.route('**/*',async route=>{
   const url=new URL(route.request().url());
   if(url.origin!=='http://127.0.0.1:8765')return route.abort();
@@ -22,6 +28,14 @@ const pages = JSON.parse(fs.readFileSync(process.env.SKJEMASTEG_TESTDATA, 'utf8'
    const filename=path.join(root,'medlemsregister/fast',path.basename(url.pathname));
    if(fs.existsSync(filename))return route.fulfill({contentType:filename.endsWith('.js')?'text/javascript':'text/css',body:fs.readFileSync(filename)});
   }
+  if(url.pathname.startsWith('/felles/')){
+   const directory=url.pathname.startsWith('/felles/fonts/')
+    ? path.join(root,'lutar/fonts') : path.join(root,'lutar');
+   const filename=path.join(directory,path.basename(url.pathname));
+   const extension=path.extname(filename);
+   const mime={'.css':'text/css','.woff2':'font/woff2','.js':'text/javascript'}[extension];
+   if(mime&&fs.existsSync(filename))return route.fulfill({contentType:mime,body:fs.readFileSync(filename)});
+  }
   if(url.pathname.endsWith('/foringsstatus'))return route.fulfill({contentType:'application/json',body:JSON.stringify({ready:true,reason:''})});
   if(url.pathname==='/api/members')return route.fulfill({contentType:'application/json',body:'[]'});
   if(url.pathname==='/api/medlemsoversikt')return route.fulfill({contentType:'application/json',body:'{}'});
@@ -29,6 +43,8 @@ const pages = JSON.parse(fs.readFileSync(process.env.SKJEMASTEG_TESTDATA, 'utf8'
  });
  await page.goto('http://127.0.0.1:8765/okonomi?year=2026&del=registrer');
  await page.locator('#post-form[data-steg-klar]').waitFor();
+ await page.evaluate(()=>document.fonts.ready);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ob-forest').trim()),'#1f4937','Det delte designsystemet skal vere lasta');
  await page.locator('#post-form').scrollIntoViewIfNeeded();
  await page.screenshot({path:path.join(screenshots,'post-desktop.png'),fullPage:true});
  await page.locator('[name=purpose]').selectOption('expense');
@@ -70,6 +86,7 @@ const pages = JSON.parse(fs.readFileSync(process.env.SKJEMASTEG_TESTDATA, 'utf8'
  await page.locator('#btn-ny').click();
  assert.equal(await page.locator('#medlem-skjema').getAttribute('data-steg-indeks'),'0','Ny redigering må starte på første steg');
  assert.deepEqual(errors,[],'Ingen JavaScript-feil');
+ assert.deepEqual(resourceErrors,[],'Alle lokale stilark, fontar og skript skal laste');
  console.log('Nettlesarkontroll: privat utlegg, kontrollsteg, mobilbreidd og seks redigerarar OK');
  } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exit(1)});

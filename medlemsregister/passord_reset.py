@@ -23,7 +23,7 @@ def install_password_reset(app, get_db, prefix_url):
         if request.method == "GET":
             return render_template("passord_reset.html", stage="email")
         email = request.form.get("email", "").strip().casefold()
-        if len(email) > 100 or not re.fullmatch(
+        if len(email) > 254 or not re.fullmatch(
             r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", email
         ):
             return render_template(

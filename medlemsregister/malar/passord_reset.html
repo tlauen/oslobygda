@@ -21,7 +21,7 @@
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label for="email">Registrert e-postadresse</label>
-      <input id="email" name="email" type="email" autocomplete="username" maxlength="100" required>
+      <input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
       <button type="submit">Send stadfestingskode</button>
     </form>
   {% elif stage == 'reset' %}

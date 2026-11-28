@@ -24,6 +24,10 @@ ikkje henta på nytt frå kalenderen, og økonomital blir ikkje rekna om frå le
 Ei utskrift av ein tidlegare versjon er dermed uendra etter nye føringar. Eit lagra
 førebels rekneskapssnapshot kan òg skrivast ut og er tydeleg merkt «Førebels».
 
+Intern dokumentvising hentar styreportrett frå den private, innloggingsverna
+biletruta. Nye portrett kan dermed visast før nettsidepakken er publisert.
+Offentlege dokumentbygg bruker dei offentlege portretta frå nettsidepakken.
+
 ## Innhald og oppsett
 
 - Oslobygda kulturlag, dokumenttittel, rapport-/budsjettår, møteår, versjon og status.

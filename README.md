@@ -219,6 +219,13 @@ Git-historikken. Gjeldande kontrollpunkt er samla i
 Playwright-verktøy med `publisering_krav.txt`; ingen workflow køyrer det.
 Det har plattformavhengige skjema og må kontrollerast før eventuell bruk.
 
+Det eksterne publiseringsskriptet hoppar over avlyste tilskipingar. Før kvart
+sendeklikk lagrar det innsendinga som `uncertain` i tilstandsfila; berre ei ny,
+uttrykkeleg kvittering frå nettsida endrar status til `confirmed`. Ved uvisst
+utfall må mottaket kontrollerast manuelt. Fjern berre den aktuelle UID-en frå
+tilstandsfila dersom innsendinga sikkert ikkje vart motteken. Eldre registrerte
+innsendingar blir framleis hoppa over. Prøv først med `--dry-run` og `--preview`.
+
 ## Lisens
 
 Sjå [LICENSE](LICENSE).

@@ -19,7 +19,7 @@
     <form id="login-form" name="login" aria-label="Logg inn" method="post" action="{{ prefix_url('login') }}" autocomplete="on">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <label for="username">E-post eller brukarnamn</label>
-      <input type="text" id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" />
+      <input type="text" id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" />
       <label for="password">Passord</label>
       <input type="password" id="password" name="password" required autocomplete="current-password" />
       <label for="code">Kode frå autentiseringsappen</label>

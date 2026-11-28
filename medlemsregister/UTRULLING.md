@@ -1,5 +1,30 @@
 # Kontrollert utrulling og sluttkontroll
 
+## Rettingar etter kodegjennomgang 28. november 2026
+
+Rettingane omfattar HTML-attributtvern i medlemslista, eigne grenser for
+galleri-/portrett-/rapportopplasting, avstemming uavhengig av seinare års
+postar, private portrett i dokumentvising og innlogging med e-postadresser
+på opptil 254 teikn. Dei krev ikkje skjemamigrering eller nye Python-pakkar.
+
+Følg den ordinære backup-, installasjons- og Reload-rutina nedanfor. Kontroller
+medlemslista etter ny sidelasting, ei vanleg opplasting og dokumentvising med
+eit privat portrett. Framsidekalenderen krev òg publisering av Jekyll-nettsida;
+ho held dei tre neste tilskipingane oppdaterte mellom byggingar.
+
+Desse rettingane er førebudde lokalt. Dette avsnittet stadfestar ikkje
+installasjon eller prøving i produksjon.
+
+Lokal nettlesarkontroll 28. november 2026: Playwright 1.56.1 med Chromium
+141.0.7390.37 passerte på ferske, fiktive skjemadata. Kontrollert privat utlegg,
+kontrollsteg, gjenopning av medlemsskjema, seks redigerarar og mobilbreidd
+390 px utan horisontal skrolling. Testen leverer no òg dei delte stilarka og
+fontane og stoppar ved feil på lokale stilark, fontar eller skript.
+Skjermbilete for datamaskin og mobil er kontrollerte visuelt.
+
+Låst nettsidebygg 28. november 2026: Jekyll 3.10.0 med Ruby 3.3.10 og pakkane
+frå Gemfile.lock passerte. Byggfilene vart lagra mellombels utanfor repoet.
+
 **Ny kodeversjon 26. november 2026:** Denne versjonen har skjemaversjon 2 og
 kølagt sending av eingongskodar. Følg [AUTH-EPOST.md](AUTH-EPOST.md) og set opp
 ein eigen kodearbeidar før Reload. Den timevise vedlikehaldsjobben er ikkje

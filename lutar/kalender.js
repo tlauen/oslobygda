@@ -22,27 +22,41 @@
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = {osloTime, hasEnded};
   if (typeof document === 'undefined') return;
-  const upcoming = document.querySelector('[data-calendar-live="future"]');
+  const preview = document.querySelector('[data-calendar-live="preview"]');
+  const upcoming = preview || document.querySelector('[data-calendar-live="future"]');
   const history = document.querySelector('[data-calendar-live="past"]');
-  if (!upcoming || !history) return;
-  const cards = [...upcoming.querySelectorAll('[data-event-end]'), ...history.querySelectorAll('[data-event-end]')];
+  if (!upcoming) return;
+  const limit = preview ? Number(preview.dataset.calendarLimit) || 3 : Infinity;
+  // Bevar òg dei skjulte korta. Dei skal ta over når eit av dei tre første
+  // arrangementa er avslutta, utan at nettsida må byggjast på nytt.
+  const cards = [
+    ...upcoming.querySelectorAll('[data-event-end]'),
+    ...(history ? history.querySelectorAll('[data-event-end]') : [])
+  ];
   let previous = '';
   function update() {
     const now = new Date();
-    const future = cards.filter(c => !hasEnded(c.dataset.eventEnd, now)).sort((a,b) => a.dataset.eventStart.localeCompare(b.dataset.eventStart));
+    const future = cards.filter(c => !hasEnded(c.dataset.eventEnd, now))
+      .sort((a,b) => a.dataset.eventStart.localeCompare(b.dataset.eventStart))
+      .slice(0, limit);
     const past = cards.filter(c => hasEnded(c.dataset.eventEnd, now)).sort((a,b) => b.dataset.eventStart.localeCompare(a.dataset.eventStart));
     const signature = JSON.stringify([future.map(c => c.dataset.eventUid), past.map(c => c.dataset.eventUid)]);
     if (signature === previous) return;
     previous = signature;
     const futureGrid = document.createElement('div');
     futureGrid.className = 'kalenderliste';
-    for (const card of future) { card.classList.remove('kalenderkort--tidlegare'); futureGrid.append(card); }
+    for (const card of future) {
+      card.hidden = false;
+      card.classList.remove('kalenderkort--tidlegare');
+      futureGrid.append(card);
+    }
     upcoming.replaceChildren(futureGrid);
     if (!future.length) {
       const message = document.createElement('p');
       message.className = 'dempa'; message.textContent = 'Ingen komande tilskipingar er lagde inn enno.';
       upcoming.append(message);
     }
+    if (!history) return;
     const fragment = document.createDocumentFragment();
     const years = [...new Set(past.map(c => c.dataset.eventStart.slice(0,4)))];
     for (const year of years) {

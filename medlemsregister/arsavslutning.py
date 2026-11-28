@@ -1,5 +1,5 @@
 """Gjeremålsliste basert på dei same saldoane og kontrollane som årslåsen."""
-from rekneskap import ACCOUNTS,balances
+from rekneskap import ACCOUNTS,balances,reconciliation_stale
 
 HELP={
 'bank':('Kontroller bankkontoen','Finn kontoutskrifta per 31. desember. Skriv saldoen på kontoen, ikkje overskotet for året.'),
@@ -12,7 +12,6 @@ HELP={
 
 def closing_checklist(db,year):
     end=f'{year}-12-31';totals=balances(db,end)
-    revision=db.execute("SELECT COALESCE(MAX(id),0) FROM ledger_journals WHERE state='posted'").fetchone()[0]
     rows=[]
     for account,(title,help_text) in HELP.items():
         expected=totals.get(account,0)*(-1 if ACCOUNTS[account][1]=='liability' else 1)
@@ -20,7 +19,7 @@ def closing_checklist(db,year):
         latest=db.execute("SELECT * FROM ledger_reconciliations WHERE year=? AND day=? AND account=? AND party='' ORDER BY id DESC LIMIT 1",(year,end,account)).fetchone()
         state='missing'
         if latest:
-            state='difference' if latest['actual_ore']!=latest['book_ore'] else ('stale' if latest['ledger_revision']!=revision else 'done')
+            state='difference' if latest['actual_ore']!=latest['book_ore'] else ('stale' if reconciliation_stale(db, latest, end) else 'done')
         rows.append(dict(account=account,title=title,help=help_text,expected=expected,state=state,latest=latest))
     opening=bool(db.execute('SELECT 1 FROM ledger_years WHERE year<=? AND opening_confirmed=1',(year,)).fetchone())
     earlier=bool(db.execute('SELECT 1 FROM ledger_years WHERE year<? AND closed=0',(year,)).fetchone())

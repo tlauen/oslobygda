@@ -34,4 +34,9 @@ def install_print(app,get_db,require_admin):
                 report=json.loads(row['payload']);validate_budget(report)
             else: abort(404)
         from dokumentvising import render_document
-        return render_document(report)
+        return render_document(
+            report,
+            board_photo_url=lambda filename: app.jinja_env.globals['prefix_url'](
+                'annual_board_photo', filename=filename
+            ),
+        )
