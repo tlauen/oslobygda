@@ -89,19 +89,38 @@ Lokale eksportfiler utan ein kontrollert Proton-motpart blir bevarte og varsla.
 Verifiseringshistorikk og ventande papirkorgkontroll ligg privat i `rotation.json`.
 
 **Proton-sletting er ikkje permanent:** rclone sitt Proton-backend flyttar
-konkrete filer til papirkorga. Rotasjonen sender difor e-post til
-folk@oslobygda.no med filnamna som må slettast permanent der. Ikkje tøm heile
-papirkorga dersom ho inneheld andre filer. Etter faktisk permanent sletting:
+konkrete filer til papirkorga. Rotasjonen samlar filnamna og sender høgst éi
+månadsoversikt til folk@oslobygda.no. Ho kjem ved første vellukka rotasjon i
+ein ny UTC-månad når det finst noko å følgje opp. Styret skal innan sju dagar
+slette dei oppførte filene permanent. Ikkje tøm heile papirkorga dersom ho
+inneheld andre filer. Etter faktisk permanent sletting av den nyaste oversikta:
 
     python proton_backup.py --settings /home/oslobygda/bygdelista-data/proton-backup/settings.json --acknowledge-trash
 
+Stadfestinga gjeld berre filene i den sist sende månadsoversikta. Filer som er
+flytta til papirkorga etter sendinga, blir ståande på lista til neste månad.
 Dette er mennesket si stadfesting, ikkje ei teknisk kontroll av papirkorga.
+Ved oppgradering blir ein månad med tidlegare dagleg rotasjon rekna som varsla;
+den første samla oversikta kjem neste månad. Gamle daglege meldingar skal ikkje
+stadfestast med den nye kommandoen; bruk den nye månadsoversikta.
+
+Dagleg automatisk rotasjon og 30/90-dagars oppbevaring held fram. Den manuelle
+papirkorgkontrollen kan gi opptil 31 dagar fram til neste oversikt og sju dagar
+til gjennomføring, altså opptil 38 ekstra dagar i papirkorga. Ein kopi som går
+ut ved 90 dagar kan dermed vere om lag 128 dagar ved permanent sletting.
+Dette føreset at jobbane går og styret held fristen. Manglande oppfølging blir
+teken med i neste månadsoversikt; systemet kan ikkje handheve permanent sletting.
+Periodisk kontroll med fast frist er vald for at styret faktisk skal kunne
+gjennomføre rutinen. Sjå Datatilsynet om
+[lagringsavgrensing](https://www.datatilsynet.no/rettigheter-og-plikter/personvernprinsippene/grunnleggende-personvernprinsipper/lagringsbegrensning/).
 Proton sine eigne interne sikkerheitskopiar kan i tillegg bestå etter tenesta
 sine vilkår. Ein absolutt lovnad om at alle kopiar er borte etter 90 dagar
-ville difor vere feil. Påminning går ved dagleg rotasjon til kontrollen er
-stadfesta. Gamle kopiar som må bevarast av tryggingsomsyn, ukjende filer og
-feila backup/rotasjon krev òg manuell kontroll; feilvarsel blir forsøkt høgst
-ein gong per UTC-dag. Kontroller oppgåveloggen om e-post ikkje kjem fram.
+ville difor vere feil. Gamle kopiar som må bevarast av tryggingsomsyn og ukjende
+filer blir tekne med i månadsoversikta. Reelle backup-/rotasjonsfeil har eigne
+varsel, forsøkte høgst ein gong per UTC-dag; desse skal ikkje vente ein månad.
+Månadsoversikta blir forsøkt sendt berre éin gong per månad, også ved uklart
+SMTP-resultat. Ved sendefeil må oppgåveloggen og den private `rotation.json`
+kontrollerast; eit feilvarsel er ikkje ei kvittering for levert månadsoversikt.
 
 ### Produksjonsutrulling
 
@@ -116,8 +135,8 @@ ein gong per UTC-dag. Kontroller oppgåveloggen om e-post ikkje kjem fram.
    Kontroller resultat, eventuelt e-postvarsel og oppgåvelogg. Dei eksisterande
    oppgåvene tek deretter over; kontroller at nattjobben ikkje bruker `--keep`.
    CLI-jobbane krev ikkje Web Reload.
-5. Slett berre dei varsla filene permanent frå Proton-papirkorga og stadfest
-   med kommandoen ovanfor.
+5. Følg den nye månadsoversikta innan sju dagar. Slett berre dei oppførte filene
+   permanent frå Proton-papirkorga og stadfest med kommandoen ovanfor.
 
 Eldre enkeltståande databasekopiar, kodebackup-tararkiv og manuelt nedlasta
 kopiar er ikkje del av denne rotasjonen. Dei må inventerast separat: ei

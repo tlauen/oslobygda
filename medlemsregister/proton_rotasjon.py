@@ -34,10 +34,21 @@ def notify(report, sender=None):
     message = EmailMessage()
     message["From"] = "Oslobygda kulturlag <folk@oslobygda.no>"
     message["To"] = "folk@oslobygda.no"
-    message["Subject"] = "Backuprotasjon: manuell kontroll i Proton Drive"
+    monthly = report.get("notice_deadline")
+    message["Subject"] = (
+        "Månadsoversikt: opprydding i Proton Drive"
+        if monthly
+        else "Backupfeil: kontroller Proton-jobben"
+    )
     message.set_content(
-        "Backuprotasjonen krev manuell kontroll.\n"
-        "Berre filene nedanfor er flytta til Proton-papirkorga av rotasjonen.\n"
+        (
+            "Samla månadsoversikt. Kontroller og slett filene innan "
+            + monthly
+            + ".\nNye filer etter denne oversikta kjem i neste månads melding.\n"
+            if monthly
+            else "Backup eller rotasjon har feila. Kontroller oppgåveloggen.\n"
+        )
+        + "Berre filene nedanfor er flytta til Proton-papirkorga av rotasjonen.\n"
         "Slett desse permanent i Proton Drive. Ikkje tøm heile papirkorga.\n"
         "Etter kontroll: køyr proton_backup.py med --acknowledge-trash.\n\n"
         + "\n".join(report["trash_pending"])
@@ -45,6 +56,29 @@ def notify(report, sender=None):
         + "; ".join(report["warnings"])
     )
     (sender or send_message)(message)
+
+
+def notify_monthly(history, path, report, now, sender=None):
+    """Samle opp dagleg rotasjon; prøv høgst éi sending per UTC-månad."""
+    if not report["trash_pending"] and not report["warnings"]:
+        return
+    month = now.strftime("%Y-%m")
+    # Ved oppgradering har den gamle jobben allereie varsla denne månaden.
+    previous = history.get("notice_attempted_month")
+    if previous is None:
+        previous = history.get("completed_day", "")[:7]
+    if previous == month:
+        return
+    report["notice_deadline"] = (now + timedelta(days=7)).strftime(
+        "%Y-%m-%d kl. %H:%M UTC"
+    )
+    history["notice_attempted_month"] = month
+    # Lagre før SMTP: eit uklart leveringsutfall skal ikkje gi daglege duplikat.
+    write_state(path, history)
+    notify(report, sender)
+    history["notified_trash"] = list(report["trash_pending"])
+    history["notice_sent_at"] = now.isoformat()
+    write_state(path, history)
 
 
 def notify_failure(settings):
@@ -96,7 +130,17 @@ def rotate(
         )
         if acknowledge:
             # Explicit human acknowledgement, not an API assertion about permanent deletion.
-            history["trash_pending"] = []
+            if "notified_trash" not in history:
+                raise ProtonBackupError(
+                    "Ingen månadsoversikt å stadfeste. Vent på neste oversikt."
+                )
+            notified = set(history["notified_trash"])
+            history["trash_pending"] = [
+                name
+                for name in history.get("trash_pending", [])
+                if name not in notified
+            ]
+            history["notified_trash"] = []
             history["trash_acknowledged_at"] = now.isoformat()
             write_state(history_path, history)
             return {"status": "acknowledged"}
@@ -263,8 +307,7 @@ def rotate(
                 path.unlink()
             report["trash_pending"] = history.get("trash_pending", [])
             report["status"] = "rotated"
-            if report["trash_pending"] or warnings:
-                notify(report, sender)
+            notify_monthly(history, history_path, report, now, sender)
             history["completed_day"] = now.date().isoformat()
             history["last_report"] = report
             write_state(history_path, history)

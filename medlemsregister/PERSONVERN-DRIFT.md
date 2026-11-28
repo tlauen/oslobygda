@@ -42,7 +42,12 @@ eldre oppføringane i Proton-mappa `Tryggleikskopiar`. Kvitteringskommandoen
 `--acknowledge-trash` er gitt, men konsollresultatet er ikkje motteke.
 
 Rclone flyttar filer til papirkorga; permanent sletting krev menneskeleg
-oppfølging. Proton oppgir i tillegg interne krypterte backupkopiar i opptil
+oppfølging. Filene blir samla i éi oversikt per månad, med sju dagars frist.
+Det gir normalt høgst 38 ekstra dagar i papirkorga (om lag 128 dagar for
+ein kopi som går ut ved 90 dagar), dersom jobbane går og fristen blir halden.
+Stadfestinga kvitterer berre ut filene i den sist sende månadsoversikta.
+Reelle backupfeil blir framleis varsla særskilt, høgst dagleg.
+Proton oppgir i tillegg interne krypterte backupkopiar i opptil
 30 dagar. Ikkje lov absolutt permanent sletting frå alle lagringslag innan 90 dagar.
 
 ### Inventering av dei 104 ukjende oppføringane

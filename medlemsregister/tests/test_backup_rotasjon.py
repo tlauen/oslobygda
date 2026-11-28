@@ -3,10 +3,11 @@ import json
 from pathlib import Path
 import unittest
 from unittest.mock import Mock
+from tempfile import TemporaryDirectory
 
 from backup_rotasjon import candidates
 from kryptert_backup import encrypt_bundle
-from proton_rotasjon import rotate
+from proton_rotasjon import notify_monthly, rotate
 import test_proton_backup as existing
 from proton_backup import perform, ProtonBackupError
 
@@ -38,6 +39,82 @@ class PolicyTests(unittest.TestCase):
             candidates(
                 [("a", now), ("b", now), ("future", now + timedelta(days=1))], now
             )
+
+
+class MonthlyNoticeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "rotation.json"
+        self.history = {}
+        self.sender = Mock()
+        self.report = {"trash_pending": ["old.bygdebackup"], "warnings": []}
+
+    def notice(self, date):
+        notify_monthly(
+            self.history,
+            self.path,
+            self.report,
+            datetime.fromisoformat(date).replace(tzinfo=timezone.utc),
+            self.sender,
+        )
+
+    def test_collects_new_files_until_next_month_including_year_boundary(self):
+        self.notice("2026-12-01")
+        self.report["trash_pending"].append("new.bygdebackup")
+        self.notice("2026-12-02")
+        self.notice("2026-12-31")
+        self.sender.assert_called_once()
+        self.assertEqual(self.history["notified_trash"], ["old.bygdebackup"])
+        self.notice("2027-01-01")
+        self.assertEqual(self.sender.call_count, 2)
+        self.assertEqual(self.history["notified_trash"], self.report["trash_pending"])
+        self.assertIn("2027-01-08", self.sender.call_args.args[0].get_content())
+
+    def test_upgrade_does_not_send_another_notice_this_month(self):
+        self.history["completed_day"] = "2026-11-27"
+        self.notice("2026-11-28")
+        self.sender.assert_not_called()
+        self.notice("2026-12-01")
+        self.sender.assert_called_once()
+
+    def test_uncertain_delivery_is_not_retried_in_same_month(self):
+        self.sender.side_effect = RuntimeError("smtp")
+        with self.assertRaises(RuntimeError):
+            self.notice("2026-11-01")
+        self.history = json.loads(self.path.read_text())
+        self.notice("2026-11-02")
+        self.sender.assert_called_once()
+        self.assertNotIn("notified_trash", self.history)
+
+    def test_warning_only_is_monthly_and_no_work_sends_nothing(self):
+        self.report["trash_pending"] = []
+        self.notice("2026-11-01")
+        self.sender.assert_not_called()
+        self.report["warnings"] = ["Ukjend fil vart ikkje rørt"]
+        self.notice("2026-11-02")
+        self.notice("2026-11-03")
+        self.sender.assert_called_once()
+
+    def test_acknowledgement_preserves_files_added_after_notice(self):
+        self.notice("2026-11-01")
+        self.history["trash_pending"] = ["old.bygdebackup", "new.bygdebackup"]
+        self.path.write_text(json.dumps(self.history))
+        rotate({"export_directory": self.temp.name}, acknowledge=True)
+        history = json.loads(self.path.read_text())
+        self.assertEqual(history["trash_pending"], ["new.bygdebackup"])
+        rotate({"export_directory": self.temp.name}, acknowledge=True)
+        self.assertEqual(
+            json.loads(self.path.read_text())["trash_pending"], ["new.bygdebackup"]
+        )
+
+    def test_legacy_acknowledgement_requires_a_new_overview(self):
+        self.path.write_text(json.dumps({"trash_pending": ["old.bygdebackup"]}))
+        with self.assertRaises(ProtonBackupError):
+            rotate({"export_directory": self.temp.name}, acknowledge=True)
+        self.assertEqual(
+            json.loads(self.path.read_text())["trash_pending"], ["old.bygdebackup"]
+        )
 
 
 class RotationTests(unittest.TestCase):

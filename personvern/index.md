@@ -50,7 +50,9 @@ Ordinære kopiar blir bevarte dagleg i 30 dagar og deretter vekentleg fram til
 90 dagar. Dei to nyaste kontrollerte kopiane blir alltid bevarte. Feil eller
 unntak blir varsla for manuell oppfølging.
 
-Styret må slette utgåtte Proton-kopiar permanent frå papirkorga. Proton kan
+Styret får éi samla oversikt per månad og skal slette dei oppførte Proton-kopiane
+permanent frå papirkorga innan sju dagar. Dette kan gi opptil 38 ekstra dagar
+i papirkorga når rutinen blir følgd. Proton kan
 òg behalde eigne krypterte kopiar i opptil 30 dagar. **90 dagar er derfor
 normalfristen, ikkje ein absolutt frist for alle kopiar.**
 
