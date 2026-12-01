@@ -50,7 +50,18 @@ def notify(report, sender=None):
         )
         + "Berre filene nedanfor er flytta til Proton-papirkorga av rotasjonen.\n"
         "Slett desse permanent i Proton Drive. Ikkje tøm heile papirkorga.\n"
-        "Etter kontroll: køyr proton_backup.py med --acknowledge-trash.\n\n"
+        "\nNår dei oppførte filene er permanent sletta:\n"
+        "1. Logg inn på PythonAnywhere og opne Consoles → Bash.\n"
+        "2. Lim inn heile kommandoen nedanfor og trykk Enter:\n\n"
+        "/home/oslobygda/.virtualenvs/bygdelista/bin/python "
+        "/home/oslobygda/oslobygda/medlemsregister/proton_backup.py "
+        "--settings /home/oslobygda/bygdelista-data/proton-backup/settings.json "
+        "--acknowledge-trash\n\n"
+        '3. Kontroller at svaret inneheld "status": "acknowledged".\n'
+        "Kommandoen registrerer stadfestinga di; han slettar ingen filer og "
+        "kontrollerer ikkje at dei er permanent sletta.\n"
+        "Stadfestinga gjeld berre filene i den sist sende månadsoversikta.\n\n"
+        "Filer som skal slettast:\n"
         + "\n".join(report["trash_pending"])
         + "\n\nAvvik: "
         + "; ".join(report["warnings"])
